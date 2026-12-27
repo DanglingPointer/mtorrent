@@ -5,7 +5,7 @@
 Lightweight CLI Bittorrent client in Rust. Blazingly fast, incredibly robust and very impressive in general. In addition to this CLI executable, the following GUI versions are available:
   - [`mtorrent-gui`](https://github.com/DanglingPointer/mtorrent-gui)
   - [`rill`](https://github.com/sachesi/rill) by [@sachesi](https://github.com/sachesi)
-  - [`mtorrent-egui`](https://github.com/DanglingPointer/mtorrent-egui) by [@michael-eddy](https://github.com/michael-eddy)
+  - [`mtorrent-egui`](https://github.com/dove-team/mtorrent-egui) by [@michael-eddy](https://github.com/michael-eddy)
 
 # Installation
 Download the latest pre-compiled binary for Linux or Windows here: https://github.com/DanglingPointer/mtorrent/releases/latest

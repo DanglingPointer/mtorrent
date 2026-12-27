@@ -7,7 +7,7 @@
 //! - GUI applications:
 //!     - [`mtorrent-gui`](https://github.com/DanglingPointer/mtorrent-gui)
 //!     - [`rill`](https://github.com/sachesi/rill) by [@sachesi](https://github.com/sachesi)
-//!     - [`mtorrent-egui`](https://github.com/DanglingPointer/mtorrent-egui) by [@michael-eddy](https://github.com/michael-eddy)
+//!     - [`mtorrent-egui`](https://github.com/dove-team/mtorrent-egui) by [@michael-eddy](https://github.com/michael-eddy)
 
 /// Application modules.
 /// These modules contain entry points and high-level logic for the BitTorrent client.

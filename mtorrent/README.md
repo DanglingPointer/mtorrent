@@ -9,7 +9,7 @@ Lightweight Bittorrent engine in Rust. Blazingly fast, incredibly robust and ver
 - GUI versions:
     - [`mtorrent-gui`](https://github.com/DanglingPointer/mtorrent-gui)
     - [`rill`](https://github.com/sachesi/rill) by [@sachesi](https://github.com/sachesi)
-    - [`mtorrent-egui`](https://github.com/DanglingPointer/mtorrent-egui) by [@michael-eddy](https://github.com/michael-eddy)
+    - [`mtorrent-egui`](https://github.com/dove-team/mtorrent-egui) by [@michael-eddy](https://github.com/michael-eddy)
 
 For low-level library components, see [`mtorrent-base`](https://crates.io/crates/mtorrent-base) (previously published as the now-deprecated [`mtorrent-core`](https://crates.io/crates/mtorrent-core)), [`mtorrent-dht`](https://crates.io/crates/mtorrent-dht) and [`mtorrent-utils`](https://crates.io/crates/mtorrent-utils).
 
@@ -18,7 +18,7 @@ Download the latest pre-compiled executable for Linux or Windows here:
 - CLI version: https://github.com/DanglingPointer/mtorrent/releases/latest
 - GUI version: https://github.com/DanglingPointer/mtorrent-gui/releases/latest
 
-Alternatively, compile [`rill`](https://github.com/sachesi/rill) or [`mtorrent-egui`](https://github.com/DanglingPointer/mtorrent-egui) locally from source.
+Alternatively, compile [`rill`](https://github.com/sachesi/rill) or [`mtorrent-egui`](https://github.com/dove-team/mtorrent-egui) locally from source.
 
 ## Features
 - Peer Wire Protocol over IPv4 and IPv6

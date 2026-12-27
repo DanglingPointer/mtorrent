@@ -9,7 +9,7 @@ A lightweight BitTorrent engine in Rust, with a focus on speed, robustness and s
 This repo contains reusable library crates and a CLI executable. For GUI versions check out the following:
 - [`mtorrent-gui`](https://github.com/DanglingPointer/mtorrent-gui)
 - [`rill`](https://github.com/sachesi/rill) by [@sachesi](https://github.com/sachesi)
-- [`mtorrent-egui`](https://github.com/DanglingPointer/mtorrent-egui) by [@michael-eddy](https://github.com/michael-eddy)
+- [`mtorrent-egui`](https://github.com/dove-team/mtorrent-egui) by [@michael-eddy](https://github.com/michael-eddy)
 
 ## Useful links
 - https://wiki.theory.org/BitTorrentSpecification
