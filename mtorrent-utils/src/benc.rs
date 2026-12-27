@@ -25,7 +25,7 @@ pub enum Element {
 impl Element {
     /// Parse bencoded bytes.
     pub fn from_bytes(src: &[u8]) -> Result<Element, ParseError> {
-        match read_element(src) {
+        match read_element(src, 0) {
             Ok((entity, _)) => Ok(entity),
             Err(e) => Err(e),
         }
@@ -33,7 +33,7 @@ impl Element {
 
     /// Parse bencoded bytes. Returns the produced [`Element`] and the number of parsed bytes.
     pub fn from_bytes_with_len(src: &[u8]) -> Result<(Element, usize), ParseError> {
-        let (entity, rest) = read_element(src)?;
+        let (entity, rest) = read_element(src, 0)?;
         Ok((entity, src.len() - rest.len()))
     }
 
@@ -125,6 +125,8 @@ pub enum ParseError {
     NoListPrefix,
     /// A dictionary does not start with the `d` prefix.
     NoDictionaryPrefix,
+    /// Lists and dictionaries are nested too deeply.
+    NestingTooDeep,
     /// Parsing failed because of an underlying conversion error.
     #[display("{_0}")]
     ExternalError(#[source] Box<dyn Error + Send + Sync>),
@@ -195,13 +197,19 @@ fn write_element(e: &Element, dest: &mut Vec<u8>) {
     };
 }
 
-fn read_element(src: &[u8]) -> Result<(Element, &[u8]), ParseError> {
+/// Limits the recursion, because the input may come from the network.
+const MAX_DEPTH: usize = 64;
+
+fn read_element(src: &[u8], depth: usize) -> Result<(Element, &[u8]), ParseError> {
+    if depth > MAX_DEPTH {
+        return Err(ParseError::NestingTooDeep);
+    }
     let first_byte = src.first().ok_or(ParseError::EmptySource)?;
     match *first_byte {
         b'0'..=b'9' => read_string(src),
         PREFIX_INTEGER => read_integer(src),
-        PREFIX_LIST => read_list(src),
-        PREFIX_DICTIONARY => read_dictionary(src),
+        PREFIX_LIST => read_list(src, depth),
+        PREFIX_DICTIONARY => read_dictionary(src, depth),
         prefix => Err(ParseError::InvalidPrefix(prefix)),
     }
 }
@@ -240,19 +248,19 @@ fn read_string(src: &[u8]) -> Result<(Element, &[u8]), ParseError> {
     Ok((Element::ByteString(Vec::from(data)), rest))
 }
 
-fn read_list(src: &[u8]) -> Result<(Element, &[u8]), ParseError> {
+fn read_list(src: &[u8], depth: usize) -> Result<(Element, &[u8]), ParseError> {
     let mut rest = src.strip_prefix(&[PREFIX_LIST]).ok_or(ParseError::NoListPrefix)?;
 
     let mut list = Vec::new();
     while !rest.starts_with(&[SUFFIX_COMMON]) {
-        let (entity, new_rest) = read_element(rest)?;
+        let (entity, new_rest) = read_element(rest, depth + 1)?;
         list.push(entity);
         rest = new_rest;
     }
     Ok((Element::List(list), unsafe { rest.get_unchecked(1..) }))
 }
 
-fn read_dictionary(src: &[u8]) -> Result<(Element, &[u8]), ParseError> {
+fn read_dictionary(src: &[u8], depth: usize) -> Result<(Element, &[u8]), ParseError> {
     let mut rest = src.strip_prefix(&[PREFIX_DICTIONARY]).ok_or(ParseError::NoDictionaryPrefix)?;
 
     let mut map = BTreeMap::new();
@@ -260,7 +268,7 @@ fn read_dictionary(src: &[u8]) -> Result<(Element, &[u8]), ParseError> {
         let (key, new_rest) = read_string(rest)?;
         rest = new_rest;
 
-        let (value, new_rest) = read_element(rest)?;
+        let (value, new_rest) = read_element(rest, depth + 1)?;
         rest = new_rest;
 
         map.insert(key, value);
@@ -370,7 +378,7 @@ mod tests {
     fn test_decode_and_encode_simple_list() {
         let input = "li-42ei42e15:A simple stringe";
 
-        let parsed = read_list(input.as_bytes());
+        let parsed = read_list(input.as_bytes(), 0);
         assert!(parsed.is_ok(), "Error: {:?}", parsed.err());
 
         let (entity, rest) = parsed.unwrap();
@@ -395,7 +403,7 @@ mod tests {
     fn test_decode_list_without_end_postfix() {
         let input = "li-42ei42e15:A simple string";
 
-        let parsed = read_list(input.as_bytes());
+        let parsed = read_list(input.as_bytes(), 0);
         assert!(parsed.is_err());
         assert!(matches!(parsed.err().unwrap(), ParseError::EmptySource));
     }
@@ -411,7 +419,7 @@ mod tests {
             buf
         };
 
-        let parsed = read_list(&input);
+        let parsed = read_list(&input, 0);
         assert!(parsed.is_ok(), "Error: {:?}", parsed.err());
 
         let (entity, rest) = parsed.unwrap();
@@ -435,7 +443,7 @@ mod tests {
     fn test_decode_and_encode_simple_dictionary() {
         let input = "d8:announce41:http://tracker.trackerfix.com:80/announcee";
 
-        let parsed = read_dictionary(input.as_bytes());
+        let parsed = read_dictionary(input.as_bytes(), 0);
         assert!(parsed.is_ok(), "Error: {:?}", parsed.err());
 
         let (entity, rest) = parsed.unwrap();
@@ -488,7 +496,7 @@ mod tests {
     fn test_decode_and_encode_real_dictionary() {
         let input = "d8:announce41:http://tracker.trackerfix.com:80/announce13:announce-listll41:http://tracker.trackerfix.com:80/announceel30:udp://9.rarbg.me:2720/announceel30:udp://9.rarbg.to:2740/announceel42:udp://tracker.fatkhoala.org:13780/announceel44:udp://tracker.tallpenguin.org:15760/announceee7:comment40:Torrent downloaded from https://rarbg.to10:created by5:RARBG13:creation datei1629718368e4:infod5:filesld6:lengthi30e4:pathl9:RARBG.txteed6:lengthi99e4:pathl23:RARBG_DO_NOT_MIRROR.exeeed6:lengthi66667e4:pathl4:Subs13:10_French.srteed6:lengthi67729e4:pathl4:Subs13:11_German.srteed6:lengthi98430e4:pathl4:Subs12:12_Greek.srteed6:lengthi89001e4:pathl4:Subs13:13_Hebrew.srteed6:lengthi66729e4:pathl4:Subs10:14_hrv.srteed6:lengthi69251e4:pathl4:Subs16:15_Hungarian.srteed6:lengthi67897e4:pathl4:Subs17:16_Indonesian.srteed6:lengthi67035e4:pathl4:Subs14:17_Italian.srteed6:lengthi68310e4:pathl4:Subs15:18_Japanese.srteed6:lengthi79479e4:pathl4:Subs13:19_Korean.srteed6:lengthi67367e4:pathl4:Subs10:20_may.srteed6:lengthi63337e4:pathl4:Subs13:21_Bokmal.srteed6:lengthi68715e4:pathl4:Subs13:22_Polish.srteed6:lengthi67838e4:pathl4:Subs17:23_Portuguese.srteed6:lengthi69077e4:pathl4:Subs17:24_Portuguese.srteed6:lengthi70967e4:pathl4:Subs15:25_Romanian.srteed6:lengthi90311e4:pathl4:Subs14:26_Russian.srteed6:lengthi67143e4:pathl4:Subs14:27_Spanish.srteed6:lengthi67068e4:pathl4:Subs14:28_Spanish.srteed6:lengthi63229e4:pathl4:Subs14:29_Swedish.srteed6:lengthi97509e4:pathl4:Subs12:2_Arabic.srteed6:lengthi126859e4:pathl4:Subs11:30_Thai.srteed6:lengthi69519e4:pathl4:Subs14:31_Turkish.srteed6:lengthi87216e4:pathl4:Subs10:32_ukr.srteed6:lengthi86745e4:pathl4:Subs17:33_Vietnamese.srteed6:lengthi71908e4:pathl4:Subs13:3_Chinese.srteed6:lengthi71949e4:pathl4:Subs13:4_Chinese.srteed6:lengthi69054e4:pathl4:Subs11:5_Czech.srteed6:lengthi64987e4:pathl4:Subs12:6_Danish.srteed6:lengthi60512e4:pathl4:Subs11:7_Dutch.srteed6:lengthi81102e4:pathl4:Subs13:8_English.srteed6:lengthi62658e4:pathl4:Subs13:9_Finnish.srteed6:lengthi1397575464e4:pathl66:The.Witcher.Nightmare.of.the.Wolf.2021.1080p.WEBRip.x265-RARBG.mp4eee4:name62:The.Witcher.Nightmare.of.the.Wolf.2021.1080p.WEBRip.x265-RARBG12:piece lengthi2097152eee";
 
-        let parsed = read_dictionary(input.as_bytes());
+        let parsed = read_dictionary(input.as_bytes(), 0);
         assert!(parsed.is_ok(), "Error: {:?}", parsed.err());
 
         let entity = parsed.unwrap();
@@ -778,10 +786,36 @@ r#"   {
 
         let input = "d8:announce41:http://tracker.trackerfix.com:80/announce13:announce-listll41:http://tracker.trackerfix.com:80/announceel30:udp://9.rarbg.me:2720/announceel30:udp://9.rarbg.to:2740/announceel42:udp://tracker.fatkhoala.org:13780/announceel44:udp://tracker.tallpenguin.org:15760/announceee7:comment40:Torrent downloaded from https://rarbg.to10:created by5:RARBG13:creation datei1629718368e4:infod5:filesld6:lengthi30e4:pathl9:RARBG.txteed6:lengthi99e4:pathl23:RARBG_DO_NOT_MIRROR.exeeed6:lengthi66667e4:pathl4:Subs13:10_French.srteed6:lengthi67729e4:pathl4:Subs13:11_German.srteed6:lengthi98430e4:pathl4:Subs12:12_Greek.srteed6:lengthi89001e4:pathl4:Subs13:13_Hebrew.srteed6:lengthi66729e4:pathl4:Subs10:14_hrv.srteed6:lengthi69251e4:pathl4:Subs16:15_Hungarian.srteed6:lengthi67897e4:pathl4:Subs17:16_Indonesian.srteed6:lengthi67035e4:pathl4:Subs14:17_Italian.srteed6:lengthi68310e4:pathl4:Subs15:18_Japanese.srteed6:lengthi79479e4:pathl4:Subs13:19_Korean.srteed6:lengthi67367e4:pathl4:Subs10:20_may.srteed6:lengthi63337e4:pathl4:Subs13:21_Bokmal.srteed6:lengthi68715e4:pathl4:Subs13:22_Polish.srteed6:lengthi67838e4:pathl4:Subs17:23_Portuguese.srteed6:lengthi69077e4:pathl4:Subs17:24_Portuguese.srteed6:lengthi70967e4:pathl4:Subs15:25_Romanian.srteed6:lengthi90311e4:pathl4:Subs14:26_Russian.srteed6:lengthi67143e4:pathl4:Subs14:27_Spanish.srteed6:lengthi67068e4:pathl4:Subs14:28_Spanish.srteed6:lengthi63229e4:pathl4:Subs14:29_Swedish.srteed6:lengthi97509e4:pathl4:Subs12:2_Arabic.srteed6:lengthi126859e4:pathl4:Subs11:30_Thai.srteed6:lengthi69519e4:pathl4:Subs14:31_Turkish.srteed6:lengthi87216e4:pathl4:Subs10:32_ukr.srteed6:lengthi86745e4:pathl4:Subs17:33_Vietnamese.srteed6:lengthi71908e4:pathl4:Subs13:3_Chinese.srteed6:lengthi71949e4:pathl4:Subs13:4_Chinese.srteed6:lengthi69054e4:pathl4:Subs11:5_Czech.srteed6:lengthi64987e4:pathl4:Subs12:6_Danish.srteed6:lengthi60512e4:pathl4:Subs11:7_Dutch.srteed6:lengthi81102e4:pathl4:Subs13:8_English.srteed6:lengthi62658e4:pathl4:Subs13:9_Finnish.srteed6:lengthi1397575464e4:pathl66:The.Witcher.Nightmare.of.the.Wolf.2021.1080p.WEBRip.x265-RARBG.mp4eee4:name62:The.Witcher.Nightmare.of.the.Wolf.2021.1080p.WEBRip.x265-RARBG12:piece lengthi2097152eee";
 
-        let parsed = read_dictionary(input.as_bytes());
+        let parsed = read_dictionary(input.as_bytes(), 0);
         assert!(parsed.is_ok(), "Error: {:?}", parsed.err());
 
         let entity = parsed.unwrap().0;
         assert_eq!(expected, format!("{entity}"), "\n{entity}\n");
+    }
+
+    #[test]
+    fn test_decode_nested_elements() {
+        fn nested(depth: usize) -> Vec<u8> {
+            [b"d1:a", "l".repeat(depth).as_bytes()].concat()
+        }
+        fn closed(depth: usize) -> Vec<u8> {
+            [nested(depth), "e".repeat(depth + 1).into_bytes()].concat()
+        }
+
+        // same stack size as the worker threads
+        std::thread::Builder::new()
+            .stack_size(128 * 1024)
+            .spawn(|| {
+                let input = closed(MAX_DEPTH);
+                assert_eq!(input, Element::from_bytes(&input).unwrap().encode());
+
+                for input in [closed(MAX_DEPTH + 1), nested(65_000)] {
+                    let result = Element::from_bytes(&input);
+                    assert!(matches!(result, Err(ParseError::NestingTooDeep)), "{result:?}");
+                }
+            })
+            .unwrap()
+            .join()
+            .unwrap();
     }
 }
