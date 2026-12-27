@@ -138,14 +138,12 @@ impl PeerBuilder {
         self.broken_metainfo_storage = true;
         self
     }
-    #[must_use]
     pub fn build_main(
         self,
     ) -> (ctx::Handle<ctx::MainCtx>, LocalBoxFuture<'static, io::Result<()>>) {
         let (ctx_handle, _verifier_handle, run_future) = self.build_main_with_verifier();
         (ctx_handle, run_future)
     }
-    #[must_use]
     pub fn build_main_with_verifier(
         self,
     ) -> (
@@ -255,7 +253,6 @@ impl PeerBuilder {
 
         (ctx_handle_clone, verifier_handle_clone, Box::pin(run_future))
     }
-    #[must_use]
     pub fn build_preliminary(
         self,
     ) -> (ctx::Handle<ctx::PreliminaryCtx>, LocalBoxFuture<'static, io::Result<()>>) {
